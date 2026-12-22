@@ -71,7 +71,7 @@ class PaymentService
         $paymentRequest->setUrl(AxeptaPayment::PAYSSL);
         $paymentRequest->setMerchantID($merchantId);
         $paymentRequest->setTransID($transId);
-        $paymentRequest->setAmount((int) ($order->getTotalAmount() * 100));
+        $paymentRequest->setAmount((int) round($order->getTotalAmount() * 100));
         $paymentRequest->setCurrency($order->getCurrency()->getCode());
         $paymentRequest->setRefNr($order->getId());
         $paymentRequest->setURLSuccess($urlNotification);

@@ -20,6 +20,12 @@ final class PaymentRequestTest extends PaymentTestCase
         );
     }
 
+    public function testTheAmountIsRoundedToTheCent(): void
+    {
+        // 19.99 * 100 is 1998.9999... in floating point.
+        self::assertSame('1999', $this->sentFields(new Order(total: 19.99))['Amount']);
+    }
+
     public function testAnotherAmountOrCurrencyDoesNotPayTheOrder(): void
     {
         foreach ([['Amount' => '100'], ['Amount' => '4200', 'Currency' => 'JPY'], ['Amount' => '42.00']] as $fields) {
