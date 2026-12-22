@@ -162,10 +162,20 @@ class PaymentService
         return [$paymentRequest, $transmit];
     }
 
-    public function processNotification(array $parameters, Tlog $log, &$order, &$paymentResponse): string
+    /**
+     * @param string|null $requestedTransId the transaction this answer was directly requested for, when the shop called
+     *                                      the bank itself: such an answer comes without a MAC, its origin is proved by
+     *                                      the TLS connection
+     *
+     * @return string 'success', 'failure', or 'invalid' when the answer does not prove it comes from the bank
+     */
+    public function processNotification(array $parameters, Tlog $log, &$order, &$paymentResponse, ?string $requestedTransId = null): string
     {
         $paymentResponse = new AxeptaPayment(Axepta::getConfigValue(Axepta::HMAC));
         $paymentResponse->setCryptKey(Axepta::getConfigValue(Axepta::CRYPT_KEY));
+
+        // Used to check the answer when the bank does not send the merchant ID back.
+        $paymentResponse->setMerchantID(Axepta::getConfigValue(Axepta::MERCHANT_ID));
 
         $paymentResponse->setResponse($parameters);
 
@@ -176,7 +186,11 @@ class PaymentService
         $transId = '<undefined>';
 
         try {
-            $transId = $paymentResponse->getTransID();
+            if (1 !== preg_match('/^[a-zA-Z0-9_-]{1,100}$/D', (string) $paymentResponse->getTransID())) {
+                throw new \Exception();
+            }
+
+            $transId = (string) $paymentResponse->getTransID();
 
             if (null === $order = OrderQuery::create()->filterByTransactionRef($transId)->findOne()) {
                 throw new \Exception();
@@ -189,9 +203,20 @@ class PaymentService
             );
         }
 
+        $isDirectAnswer = null !== $requestedTransId && !$paymentResponse->hasMac() && $requestedTransId === $transId;
+
+        if (!$isDirectAnswer && !$paymentResponse->isValid()) {
+            $log->addError(
+                'Axepta answer ignored for order '.$order->getRef().': its MAC is missing or wrong. '
+                .'If the bank did accept this payment, check the HMAC key in the module configuration.'
+            );
+
+            return 'invalid';
+        }
+
         $event = new OrderEvent($order);
 
-        if ($paymentResponse->isValid() && $paymentResponse->isSuccessful()) {
+        if ($paymentResponse->isSuccessful()) {
             if (!$order->isPaid()) {
                 $log->addInfo('Payment of order '.$order->getRef()." is successful, setting order status to 'paid'");
                 $event->setStatus(OrderStatusQuery::getPaidStatus()?->getId());
@@ -231,9 +256,14 @@ class PaymentService
         $event->setStatus(OrderStatusQuery::getCancelledStatus()?->getId());
         $this->dispatcher->dispatch($event, TheliaEvents::ORDER_UPDATE_STATUS);
 
-        $log->addInfo('Failure cause:'.$paymentResponse->getDescription().' ('.$paymentResponse->getCode());
+        $log->addInfo('Failure cause: '.self::failureCause($paymentResponse));
 
         return 'failure';
+    }
+
+    public static function failureCause(AxeptaPayment $paymentResponse): string
+    {
+        return ($paymentResponse->parameters['Description'] ?? '').' ('.($paymentResponse->parameters['Code'] ?? '').')';
     }
 
     function removeAccentsAndSpecialChars(string $string): string

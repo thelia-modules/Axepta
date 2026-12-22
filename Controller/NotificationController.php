@@ -80,6 +80,11 @@ class NotificationController extends BasePaymentModuleController
             $this->redirectToSuccessPage($order->getId());
         }
 
-        $this->redirectToFailurePage($order->getId(), $paymentResponse->getDescription().' ('.$paymentResponse->getCode().')');
+        $this->redirectToFailurePage(
+            $order->getId(),
+            $action === 'failure' ?
+                PaymentService::failureCause($paymentResponse) :
+                Translator::getInstance()->trans('Your payment could not be verified. Please contact the shop before paying again.', [], Axepta::DOMAIN_NAME)
+        );
     }
 }

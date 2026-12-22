@@ -18,4 +18,5 @@ return array(
     'Unique payment' => 'Paiement unique',
     'Fixed amount subscription' => 'Abonnement à montant fixe',
     'Variable amount subscription' => 'Abonnement à montant variable',
+    'Your payment could not be verified. Please contact the shop before paying again.' => 'Votre paiement n\'a pas pu être vérifié. Contactez la boutique avant de payer à nouveau.',
 );

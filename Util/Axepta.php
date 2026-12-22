@@ -162,6 +162,17 @@ class Axepta extends Blowfish
         return $this->parameters['MAC'];
     }
 
+    /**
+     * The MAC the bank computes for this answer: PayID*TransID*MerchantID*Status*Code, a missing value being left empty.
+     * See https://docs.axepta.bnpparibas/display/DOCBNP/HMAC+Authentication+%28Notify%29
+     */
+    private function computeResponseMac(): string
+    {
+        $values = array_map(fn ($field) => (string) ($this->parameters[$field] ?? ''), $this->RHMACFields);
+
+        return hash_hmac('sha256', implode('*', $values), (string) $this->secretKey);
+    }
+
     /** @return string */
     public function getShaSign()
     {
@@ -402,27 +413,50 @@ class Axepta extends Blowfish
     {
         // filter request for Sips parameters
         $parameters = $this->parameters;
+        $httpRequest = array_filter($httpRequest, 'is_scalar');
         if (!\array_key_exists(self::DATA_FIELD, $httpRequest) || $httpRequest[self::DATA_FIELD] == '') {
             // throw new InvalidArgumentException('Data parameter not present in parameters.');
             $parameters['Debug'] = implode('&', $httpRequest);
             foreach ($httpRequest as $key => $value) {
-                $key = ($key == 'mid') ? 'MerchantID' : $key;
-                $parameters[$key] = $value;
+                $parameters[$this->normalizeFieldName((string) $key)] = $value;
             }
         } else {
-            $parameters[self::DATA_FIELD] = $httpRequest[self::DATA_FIELD];
+            $parameters[self::DATA_FIELD] = (string) $httpRequest[self::DATA_FIELD];
+
+            if (1 !== preg_match('/^(?:[0-9a-f]{16})+$/iD', $parameters[self::DATA_FIELD])) {
+                return $parameters;
+            }
+
             $this->bf_set_key($this->cryptKey);
-            $this->dataString = $this->decrypt(hex2bin($parameters[self::DATA_FIELD]));
+            // The last Blowfish block is padded with NUL bytes or spaces, which would end the last value, often the MAC.
+            $this->dataString = rtrim($this->decrypt(hex2bin($parameters[self::DATA_FIELD])), "\0 ");
             $parameters['Debug'] = $this->dataString;
             $dataParams = explode('&', $this->dataString);
             foreach ($dataParams as $dataParamString) {
                 $dataKeyValue = explode('=', $dataParamString, 2);
-                $key = ($dataKeyValue[0] == 'mid') ? 'MerchantID' : $dataKeyValue[0];
-                $parameters[$key] = $dataKeyValue[1];
+                $parameters[$this->normalizeFieldName($dataKeyValue[0])] = $dataKeyValue[1] ?? '';
             }
         }
 
         return $parameters;
+    }
+
+    /**
+     * The bank asks not to rely on the case of the parameter names, and sends the merchant ID back as "mid".
+     */
+    private function normalizeFieldName(string $name): string
+    {
+        if (strtolower($name) === 'mid') {
+            return 'MerchantID';
+        }
+
+        foreach ([...$this->RHMACFields, self::SHASIGN_FIELD, 'Amount', 'Currency', 'Description'] as $field) {
+            if (strcasecmp($name, $field) === 0) {
+                return $field;
+            }
+        }
+
+        return $name;
     }
 
     public function getSeal()
@@ -439,10 +473,19 @@ class Axepta extends Blowfish
         return $parameters[self::SHASIGN_FIELD];
     }
 
-    public function isValid()
+    /**
+     * True when the answer carries the MAC of the bank. The hexadecimal digits come in lower or upper case.
+     */
+    public function isValid(): bool
     {
-        // return $this->shaCompose($this->RHMACFields) == $this->shaSign;
-        return $this->shaCompose($this->RHMACFields) == $this->parameters['MAC'];
+        return $this->hasMac()
+            && (string) $this->secretKey !== ''
+            && hash_equals($this->computeResponseMac(), strtolower(trim((string) $this->parameters[self::SHASIGN_FIELD])));
+    }
+
+    public function hasMac(): bool
+    {
+        return trim((string) ($this->parameters[self::SHASIGN_FIELD] ?? '')) !== '';
     }
 
     /**
@@ -481,7 +524,7 @@ class Axepta extends Blowfish
 
     public function isSuccessful()
     {
-        return \in_array($this->getParam('Status'), ['OK', 'AUTHORIZED']);
+        return \in_array($this->parameters['Status'] ?? '', ['OK', 'AUTHORIZED'], true);
     }
 
     public function getDataString()
