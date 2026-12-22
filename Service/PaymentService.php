@@ -143,6 +143,8 @@ class PaymentService
                 $this->removeAccentsAndSpecialChars($order->getCustomer()->getFirstname().' '.$order->getCustomer()->getLastname())
         );
 
+        // Stores the MAC among the encrypted parameters: the bank refuses a request whose amount was changed on the way.
+        $paymentRequest->getShaSign();
         $data = $paymentRequest->getBfishCrypt();
         $len = $paymentRequest->getLen();
 
@@ -168,7 +170,7 @@ class PaymentService
      *                                      the TLS connection
      *
      * @return string 'success', 'failure', 'pending' when the payment is not final, 'ignored' when the order no longer
-     *                awaits a payment, 'invalid' when the answer does not prove it comes from the bank
+     *                awaits a payment, 'mismatch' when another amount was paid, 'invalid' when the answer does not prove it comes from the bank
      */
     public function processNotification(array $parameters, Tlog $log, &$order, &$paymentResponse, ?string $requestedTransId = null): string
     {
@@ -219,6 +221,17 @@ class PaymentService
 
         if ($paymentResponse->isSuccessful()) {
             if ($this->isAwaitingPayment($order)) {
+                if (!$this->isAmountOf($order, $paymentResponse)) {
+                    $log->addError(sprintf(
+                        'Payment of order %s accepted for %s %s, which is not the amount of the order: its status is left unchanged.',
+                        $order->getRef(),
+                        $paymentResponse->parameters['Amount'] ?? '',
+                        $paymentResponse->parameters['Currency'] ?? ''
+                    ));
+
+                    return 'mismatch';
+                }
+
                 $log->addInfo('Payment of order '.$order->getRef()." is successful, setting order status to 'paid'");
                 $event->setStatus(OrderStatusQuery::getPaidStatus()?->getId());
                 $this->dispatcher->dispatch($event, TheliaEvents::ORDER_UPDATE_STATUS);
@@ -284,6 +297,19 @@ class PaymentService
     private function isAwaitingPayment(Order $order): bool
     {
         return $order->isNotPaid() || ($order->isCancelled() && null === $order->getInvoiceDate());
+    }
+
+    /**
+     * The bank does not always send the amount and the currency back. One cent of difference is accepted: the total may be
+     * rounded differently in the request and here.
+     */
+    private function isAmountOf(Order $order, AxeptaPayment $paymentResponse): bool
+    {
+        $amount = trim((string) ($paymentResponse->parameters['Amount'] ?? ''));
+        $currency = trim((string) ($paymentResponse->parameters['Currency'] ?? ''));
+
+        return ($amount === '' || (ctype_digit($amount) && abs((int) $amount - (int) round($order->getTotalAmount() * 100)) <= 1))
+            && ($currency === '' || strcasecmp($currency, (string) $order->getCurrency()->getCode()) === 0);
     }
 
     public static function failureCause(AxeptaPayment $paymentResponse): string
