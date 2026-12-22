@@ -20,6 +20,39 @@ final class PaymentRequestTest extends PaymentTestCase
         );
     }
 
+    /**
+     * The samples of https://docs.axepta.bnpparibas/display/DOCBNP/HMAC+Authentication+%28Request%29.
+     */
+    public function testTheSamplesOfTheBankDocumentationAreSignedAlike(): void
+    {
+        $samples = [
+            ['TID-4453732122167114558', 1234, '0522F1AF6A88597D396A5A877499F3C9087EBCF103B1B47D7E4D13421CC7EA36'],
+            ['100000001', 11, '0A125E070BD4D7AE614BCB2D5A48FB80E1C4441E262A1024AE7F2A1819052A6F'],
+        ];
+
+        foreach ($samples as [$transId, $amount, $mac]) {
+            $request = new AxeptaPayment('mySecret');
+            $request->setMerchantID('YourMerchantID');
+            $request->setTransID($transId);
+            $request->setAmount($amount);
+            $request->setCurrency('EUR');
+            $request->setOrderDesc('Test:0000');
+
+            self::assertSame($mac, $request->getShaSign());
+        }
+    }
+
+    /**
+     * Expected value computed with "openssl enc -bf-ecb -nopad", the plain text being completed with NUL bytes.
+     */
+    public function testTheRequestIsEncryptedAsOpensslDoes(): void
+    {
+        $shop = new AxeptaPayment('');
+        $shop->bf_set_key(self::CRYPT_KEY);
+
+        self::assertSame('4c1914dcfc2a175a66e25f108b67bd24', bin2hex($shop->encrypt($shop->expand('Amount=1999&Cur'))));
+    }
+
     public function testTheAmountIsRoundedToTheCent(): void
     {
         // 19.99 * 100 is 1998.9999... in floating point.
