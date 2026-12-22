@@ -15,7 +15,7 @@ final class PaymentRequestTest extends PaymentTestCase
 
         self::assertSame('4200', $fields['Amount']);
         self::assertSame(
-            strtoupper(hash_hmac('sha256', '*'.$fields['TransID'].'*'.self::MERCHANT_ID.'*4200*EUR', self::HMAC_KEY)),
+            hash_hmac('sha256', '*'.$fields['TransID'].'*'.self::MERCHANT_ID.'*4200*EUR', self::HMAC_KEY),
             $fields['MAC'] ?? null
         );
     }
@@ -38,7 +38,8 @@ final class PaymentRequestTest extends PaymentTestCase
             $request->setCurrency('EUR');
             $request->setOrderDesc('Test:0000');
 
-            self::assertSame($mac, $request->getShaSign());
+            // Lower case, as versions 1.0.0 to 2.0.3 sent it.
+            self::assertSame(strtolower($mac), $request->getShaSign());
         }
     }
 

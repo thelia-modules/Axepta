@@ -162,8 +162,7 @@ class Axepta extends Blowfish
             }
             $shaString .= (array_search($key, $parameters) != (\count($parameters) - 1)) ? '*' : '';
         }
-        // The bank documents the MAC of a request with capital letters only.
-        $this->parameters['MAC'] = strtoupper(hash_hmac('sha256', $shaString, (string) $this->secretKey));
+        $this->parameters['MAC'] = hash_hmac('sha256', $shaString, (string) $this->secretKey);
 
         return $this->parameters['MAC'];
     }
