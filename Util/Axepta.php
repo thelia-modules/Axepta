@@ -23,6 +23,11 @@ class Axepta extends Blowfish
 
     public const INSTALMENT = 'INSTALMENT';
 
+    /** Published by the bank in its documentation, and the default value of the configuration form. */
+    public const DEMO_HMAC_KEY = '4n!BmF3_?9oJ2Q*z(iD7q6[RSb5)a]A8';
+
+    public const UNUSABLE_KEY_MESSAGE = 'the HMAC key of the module configuration is empty, or is the public demonstration key while the module is in production mode.';
+
     private $secretKey;
 
     private $cryptKey;
@@ -482,6 +487,14 @@ class Axepta extends Blowfish
         return $this->hasMac()
             && (string) $this->secretKey !== ''
             && hash_equals($this->computeResponseMac(), strtolower(trim((string) $this->parameters[self::SHASIGN_FIELD])));
+    }
+
+    /**
+     * Anyone can sign an answer with an empty key or with the demonstration key.
+     */
+    public static function isKeyUsable(?string $key, bool $isTestMode): bool
+    {
+        return trim((string) $key) !== '' && ($isTestMode || $key !== self::DEMO_HMAC_KEY);
     }
 
     public function hasMac(): bool

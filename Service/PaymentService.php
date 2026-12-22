@@ -208,6 +208,12 @@ class PaymentService
 
         $isDirectAnswer = null !== $requestedTransId && !$paymentResponse->hasMac() && $requestedTransId === $transId;
 
+        if (!$isDirectAnswer && !AxeptaPayment::isKeyUsable(Axepta::getConfigValue(Axepta::HMAC), Axepta::getConfigValue(Axepta::MODE) === 'TEST')) {
+            $log->addError('Axepta answer ignored for order '.$order->getRef().': '.AxeptaPayment::UNUSABLE_KEY_MESSAGE);
+
+            return 'invalid';
+        }
+
         if (!$isDirectAnswer && !$paymentResponse->isValid()) {
             $log->addError(
                 'Axepta answer ignored for order '.$order->getRef().': its MAC is missing or wrong. '

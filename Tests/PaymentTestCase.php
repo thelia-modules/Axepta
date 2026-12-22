@@ -34,6 +34,7 @@ abstract class PaymentTestCase extends TestCase
             Axepta::HMAC => self::HMAC_KEY,
             Axepta::CRYPT_KEY => self::CRYPT_KEY,
             Axepta::MERCHANT_ID => self::MERCHANT_ID,
+            Axepta::MODE => 'TEST',
         ];
         $this->log = new Tlog();
         $this->dispatcher = new EventDispatcher();

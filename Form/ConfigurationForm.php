@@ -3,6 +3,7 @@
 namespace Axepta\Form;
 
 use Axepta\Axepta;
+use Axepta\Util\Axepta as AxeptaPayment;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\NumberType;
@@ -49,7 +50,7 @@ class ConfigurationForm extends BaseForm
                     'constraints' => [new NotBlank()],
                     'required' => true,
                     'label' => $this->trans('HMAC key'),
-                    'data' => Axepta::getConfigValue(Axepta::HMAC, '4n!BmF3_?9oJ2Q*z(iD7q6[RSb5)a]A8'),
+                    'data' => Axepta::getConfigValue(Axepta::HMAC, AxeptaPayment::DEMO_HMAC_KEY),
                 ]
             )
             ->add(

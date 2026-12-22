@@ -101,6 +101,12 @@ class Axepta extends AbstractPaymentModule
             return false;
         }
 
+        if (!AxeptaPayment::isKeyUsable($hmac, $mode === 'TEST')) {
+            Tlog::getInstance()->error('Axepta payment is not available: '.AxeptaPayment::UNUSABLE_KEY_MESSAGE);
+
+            return false;
+        }
+
         if ($mode === 'TEST') {
             $raw_ips = explode("\n", self::getConfigValue(self::ALLOWED_IP_LIST, ''));
             $allowed_client_ips = [];

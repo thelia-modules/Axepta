@@ -4,6 +4,7 @@ namespace Axepta\Tests;
 
 require_once __DIR__.'/PaymentTestCase.php';
 
+use Axepta\Axepta;
 use Axepta\Controller\NotificationController;
 use Axepta\Util\Axepta as AxeptaPayment;
 use Thelia\Core\HttpFoundation\Request;
@@ -75,6 +76,26 @@ final class AnswerAuthenticityTest extends PaymentTestCase
         $answer->setResponse(['TransID' => 'a', 'Status' => 'OK', 'MAC' => hash_hmac('sha256', '*a**OK*', '')]);
 
         self::assertFalse($answer->isValid());
+    }
+
+    public function testAKeyThatAnyoneKnowsProvesNothing(): void
+    {
+        foreach (['TEST' => '', 'PRODUCTION' => self::HMAC_KEY] as $mode => $key) {
+            Axepta::$configuration[Axepta::MODE] = $mode;
+            Axepta::$configuration[Axepta::HMAC] = $key;
+            $this->log->lines = [];
+            $order = new Order();
+
+            self::assertSame('invalid', $this->process($order, $this->signedAnswer('OK', [], $key)));
+            self::assertSame('not_paid', $order->status);
+            self::assertSame(['ERROR Axepta answer ignored for order ORD000000001234: '.AxeptaPayment::UNUSABLE_KEY_MESSAGE], $this->log->lines);
+        }
+
+        Axepta::$configuration[Axepta::HMAC] = 'the key of the shop';
+        $order = new Order();
+
+        self::assertSame('success', $this->process($order, $this->signedAnswer('OK', [], 'the key of the shop')));
+        self::assertSame('paid', $order->status);
     }
 
     public function testThePaddingOfTheLastBlockIsNotPartOfTheMac(): void
