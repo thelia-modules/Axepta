@@ -139,8 +139,8 @@ class Axepta extends AbstractPaymentModule
     {
         $servicesConfigurator->load(self::getModuleCode().'\\', __DIR__)
             ->exclude([
-                THELIA_MODULE_DIR.ucfirst(self::getModuleCode()).'/I18n/*',
-                THELIA_MODULE_DIR.ucfirst(self::getModuleCode()).'/Tests/*',
+                __DIR__.'/I18n/*',
+                __DIR__.'/Tests/*',
             ])
             ->autowire(true)
             ->autoconfigure(true);
