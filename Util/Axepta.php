@@ -527,6 +527,14 @@ class Axepta extends Blowfish
         return \in_array($this->parameters['Status'] ?? '', ['OK', 'AUTHORIZED'], true);
     }
 
+    /**
+     * False for a payment that is neither accepted nor refused yet (PENDING, AUTHORIZE_REQUEST...).
+     */
+    public function isFailed(): bool
+    {
+        return ($this->parameters['Status'] ?? '') === 'FAILED';
+    }
+
     public function getDataString()
     {
         return $this->dataString;

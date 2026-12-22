@@ -18,5 +18,8 @@ return array(
     'Unique payment' => 'Paiement unique',
     'Fixed amount subscription' => 'Abonnement à montant fixe',
     'Variable amount subscription' => 'Abonnement à montant variable',
+    'This order can no longer be cancelled.' => 'Cette commande ne peut plus être annulée.',
+    'This order no longer awaits a payment. Please contact the shop.' => 'Cette commande n\'attend plus de paiement. Contactez la boutique.',
+    'Your payment is being processed by the bank. Please do not pay again.' => 'Votre paiement est en cours de traitement par la banque. Ne payez pas une seconde fois.',
     'Your payment could not be verified. Please contact the shop before paying again.' => 'Votre paiement n\'a pas pu être vérifié. Contactez la boutique avant de payer à nouveau.',
 );

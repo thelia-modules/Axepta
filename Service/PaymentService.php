@@ -167,7 +167,8 @@ class PaymentService
      *                                      the bank itself: such an answer comes without a MAC, its origin is proved by
      *                                      the TLS connection
      *
-     * @return string 'success', 'failure', or 'invalid' when the answer does not prove it comes from the bank
+     * @return string 'success', 'failure', 'pending' when the payment is not final, 'ignored' when the order no longer
+     *                awaits a payment, 'invalid' when the answer does not prove it comes from the bank
      */
     public function processNotification(array $parameters, Tlog $log, &$order, &$paymentResponse, ?string $requestedTransId = null): string
     {
@@ -217,7 +218,7 @@ class PaymentService
         $event = new OrderEvent($order);
 
         if ($paymentResponse->isSuccessful()) {
-            if (!$order->isPaid()) {
+            if ($this->isAwaitingPayment($order)) {
                 $log->addInfo('Payment of order '.$order->getRef()." is successful, setting order status to 'paid'");
                 $event->setStatus(OrderStatusQuery::getPaidStatus()?->getId());
                 $this->dispatcher->dispatch($event, TheliaEvents::ORDER_UPDATE_STATUS);
@@ -244,21 +245,45 @@ class PaymentService
                         $log->addInfo('Saved scheme '.$schemeId.' for order '.$order->getRef());
                     }
                 }
+            } elseif ($order->isPaid(false)) {
+                $log->addInfo('Order '.$order->getRef().' is already paid');
             } else {
-                $log->addInfo('Order '.$order->getRef()." is already in 'paid' status");
+                $log->addError('Payment accepted for order '.$order->getRef().', which no longer awaits one: its status is left unchanged.');
+
+                return 'ignored';
             }
 
             return 'success';
         }
 
-        $log->addInfo('Payment failed, cancelling order '.$order->getRef());
+        if (!$paymentResponse->isFailed()) {
+            $log->addInfo('Payment of order '.$order->getRef().' is not final yet, its status is left unchanged.');
+
+            return 'pending';
+        }
+
+        $log->addInfo('Payment of order '.$order->getRef().' failed. Failure cause: '.self::failureCause($paymentResponse));
+
+        if (!$order->isNotPaid()) {
+            $log->addInfo('Order '.$order->getRef().' does not await a payment, its status is left unchanged.');
+
+            return 'failure';
+        }
 
         $event->setStatus(OrderStatusQuery::getCancelledStatus()?->getId());
         $this->dispatcher->dispatch($event, TheliaEvents::ORDER_UPDATE_STATUS);
 
-        $log->addInfo('Failure cause: '.self::failureCause($paymentResponse));
-
         return 'failure';
+    }
+
+    /**
+     * A customer may pay after the order was cancelled, by going back to the page of the bank: the money is taken, so the
+     * order is paid. An order that was already paid once keeps its invoice date: the same answer, sent again after the
+     * shop cancelled or refunded it, must not bring it back.
+     */
+    private function isAwaitingPayment(Order $order): bool
+    {
+        return $order->isNotPaid() || ($order->isCancelled() && null === $order->getInvoiceDate());
     }
 
     public static function failureCause(AxeptaPayment $paymentResponse): string

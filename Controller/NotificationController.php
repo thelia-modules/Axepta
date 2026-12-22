@@ -40,6 +40,15 @@ class NotificationController extends BasePaymentModuleController
                 throw new \InvalidArgumentException('Customer is invalid.');
             }
 
+            if (!$order->isNotPaid() || (int) $order->getPaymentModuleId() !== (int) Axepta::getModuleId()) {
+                $this->getLog()->addInfo('Order '.$order->getRef().' does not await an Axepta payment, it is not cancelled.');
+
+                $this->redirectToFailurePage(
+                    $orderId,
+                    Translator::getInstance()->trans('This order can no longer be cancelled.', [], Axepta::DOMAIN_NAME)
+                );
+            }
+
             $event =
                 (new OrderEvent($order))
                 ->setStatus(OrderStatusQuery::getCancelledStatus()->getId())
@@ -80,11 +89,13 @@ class NotificationController extends BasePaymentModuleController
             $this->redirectToSuccessPage($order->getId());
         }
 
-        $this->redirectToFailurePage(
-            $order->getId(),
-            $action === 'failure' ?
-                PaymentService::failureCause($paymentResponse) :
-                Translator::getInstance()->trans('Your payment could not be verified. Please contact the shop before paying again.', [], Axepta::DOMAIN_NAME)
-        );
+        $translator = Translator::getInstance();
+
+        $this->redirectToFailurePage($order->getId(), match ($action) {
+            'failure' => PaymentService::failureCause($paymentResponse),
+            'pending' => $translator->trans('Your payment is being processed by the bank. Please do not pay again.', [], Axepta::DOMAIN_NAME),
+            'ignored' => $translator->trans('This order no longer awaits a payment. Please contact the shop.', [], Axepta::DOMAIN_NAME),
+            default => $translator->trans('Your payment could not be verified. Please contact the shop before paying again.', [], Axepta::DOMAIN_NAME),
+        });
     }
 }
