@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /*
  * This file is part of the Thelia package.
  * http://www.thelia.net
@@ -53,6 +55,21 @@ class SubscriptionPaymentListener implements EventSubscriberInterface
             throw new TheliaProcessException('Failed to get schemeReferenceID for order '.$event->getOriginalOrder());
         }
 
+        $order = $event->getCurrentOrder();
+
+        if ((int) $order->getPaymentModuleId() !== (int) Axepta::getModuleId()
+            || !$order->isNotPaid()
+            || $order->getCustomerId() !== $event->getOriginalOrder()->getCustomerId()) {
+            $event->setSuccess(false);
+            $event->setErrorMessage($this->translator->trans(
+                'Order %ref must be an unpaid Axepta order of the customer of the original order.',
+                ['%ref' => $order->getRef()],
+                Axepta::DOMAIN_NAME
+            ));
+
+            return;
+        }
+
         [$paymentRequest, $data] = $this->paymentService->createPaymentData(
             $event->getCurrentOrder(),
             $schemeData
@@ -71,10 +88,11 @@ class SubscriptionPaymentListener implements EventSubscriberInterface
                 $resultArray,
                 Tlog::getInstance(),
                 $order,
-                $paymentResponse
+                $paymentResponse,
+                (string) $paymentRequest->getTransID()
             );
 
-            $event->setSuccess($action === 'success');
+            $event->setSuccess('success' === $action);
         } catch (\Exception $ex) {
             Tlog::getInstance()->error(
                 'Failed to validate payment for order '
@@ -95,6 +113,7 @@ class SubscriptionPaymentListener implements EventSubscriberInterface
         }
     }
 
+    /** @param array<string, mixed> $data */
     protected function sendPaymentRequest(array $data): string
     {
         $ch = curl_init();
@@ -102,12 +121,11 @@ class SubscriptionPaymentListener implements EventSubscriberInterface
         $postData = http_build_query($data);
 
         curl_setopt($ch, \CURLOPT_URL, AxeptaPayment::DIRECT);
-        curl_setopt($ch, \CURLOPT_POST, 1);
+        curl_setopt($ch, \CURLOPT_POST, true);
         curl_setopt($ch, \CURLOPT_POSTFIELDS, $postData);
-        curl_setopt($ch, \CURLOPT_RETURNTRANSFER, 1);
+        curl_setopt($ch, \CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, \CURLOPT_TIMEOUT, 120);
-        curl_setopt($ch, \CURLOPT_FAILONERROR, 1);
-
+        curl_setopt($ch, \CURLOPT_FAILONERROR, true);
 
         if (false === $result = curl_exec($ch)) {
             throw new TheliaProcessException(curl_error($ch).' (errno '.curl_errno($ch).')');

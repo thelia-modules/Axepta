@@ -1,7 +1,9 @@
 <?php
 
-return array(
-    'Allowed IPs in test mode' => 'Adresse IP autorisé en mode de test ',
+declare(strict_types=1);
+
+return [
+    'Allowed IPs in test mode' => 'Adresses IP autorisées en mode test',
     'Blowfish encryption key' => 'Clé de cryptage Blowfish',
     'HMAC key' => 'Clé HMAC',
     'If checked, Axcepta request content will be logged in Thelia log file. Warning, this data may contain confidential information' => 'Si cette case est cochée, le contenu des notifications reçues d\'Axcepta sera loggé dans le fichier de log de Thelia. Attention, ces données peuvent contenir des infos confidentielles.',
@@ -18,4 +20,13 @@ return array(
     'Unique payment' => 'Paiement unique',
     'Fixed amount subscription' => 'Abonnement à montant fixe',
     'Variable amount subscription' => 'Abonnement à montant variable',
-);
+    'Failed to find order for transaction ID %id' => 'Commande introuvable pour la transaction %id',
+    'Axepta confirmed a payment (transaction %id) that was not applied to this order. Check it with the bank.' => 'Axepta a confirmé un paiement (transaction %id) qui n\'a pas été appliqué à cette commande. Vérifiez-le auprès de la banque.',
+    'Configuration saved' => 'Configuration enregistrée',
+    'Leave empty to keep the stored key' => 'Laisser vide pour garder la clé enregistrée',
+    'Your payment could not be confirmed. Please contact us before paying again.' => 'Votre paiement n\'a pas pu être confirmé. Contactez-nous avant de payer à nouveau.',
+    'Axepta configuration' => 'Configuration d\'Axepta',
+    'Your payment is being processed by the bank. Please do not pay again.' => 'Votre paiement est en cours de traitement par la banque. Ne payez pas une seconde fois.',
+    'This order no longer awaits a payment. Please contact us.' => 'Cette commande n\'attend plus de paiement. Contactez-nous.',
+    'Order %ref must be an unpaid Axepta order of the customer of the original order.' => 'La commande %ref doit être une commande Axepta impayée du client de la commande d\'origine.',
+];

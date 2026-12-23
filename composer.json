@@ -5,8 +5,11 @@
   "type": "thelia-module",
   "require": {
     "thelia/installer": "~1.1",
-    "cocur/slugify": "~4.5",
+    "symfony/string": "^7.4",
     "ext-openssl": "*"
+  },
+  "conflict": {
+    "thelia/core": "<3.4.0"
   },
   "extra": {
     "installer-name": "Axepta"

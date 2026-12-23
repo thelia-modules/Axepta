@@ -1,11 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Axepta\Form;
 
 use Axepta\Axepta;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\NumberType;
+use Symfony\Component\Form\Extension\Core\Type\PasswordType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Validator\Constraints\GreaterThanOrEqual;
@@ -15,7 +18,7 @@ use Thelia\Form\BaseForm;
 
 class ConfigurationForm extends BaseForm
 {
-    protected function buildForm()
+    protected function buildForm(): void
     {
         $this->formBuilder
             ->add(
@@ -42,26 +45,8 @@ class ConfigurationForm extends BaseForm
                     'data' => Axepta::getConfigValue(Axepta::MERCHANT_ID, 'BNP_DEMO_AXEPTA'),
                 ]
             )
-            ->add(
-                Axepta::HMAC,
-                TextType::class,
-                [
-                    'constraints' => [new NotBlank()],
-                    'required' => true,
-                    'label' => $this->trans('HMAC key'),
-                    'data' => Axepta::getConfigValue(Axepta::HMAC, '4n!BmF3_?9oJ2Q*z(iD7q6[RSb5)a]A8'),
-                ]
-            )
-            ->add(
-                Axepta::CRYPT_KEY,
-                TextType::class,
-                [
-                    'constraints' => [new NotBlank()],
-                    'required' => true,
-                    'label' => $this->trans('Blowfish encryption key'),
-                    'data' => Axepta::getConfigValue(Axepta::CRYPT_KEY, 'Tc5*2D_xs7B[6E?w'),
-                ]
-            )
+            ->add(Axepta::HMAC, PasswordType::class, $this->secretOptions(Axepta::HMAC, 'HMAC key'))
+            ->add(Axepta::CRYPT_KEY, PasswordType::class, $this->secretOptions(Axepta::CRYPT_KEY, 'Blowfish encryption key'))
             ->add(
                 Axepta::ALLOWED_IP_LIST,
                 TextareaType::class,
@@ -69,55 +54,55 @@ class ConfigurationForm extends BaseForm
                     'required' => false,
                     'label' => $this->trans('Allowed IPs in test mode'),
                     'data' => Axepta::getConfigValue(Axepta::ALLOWED_IP_LIST),
-                    'label_attr' => array(
+                    'label_attr' => [
                         'for' => Axepta::ALLOWED_IP_LIST,
                         'help' => $this->trans(
                             'List of IP addresses allowed to use this payment on the front-office when in test mode (your current IP is %ip). One address per line',
-                            array('%ip' => $this->getRequest()->getClientIp())
+                            ['%ip' => $this->getRequest()->getClientIp()]
                         ),
-                        'rows' => 3
-                    )
+                        'rows' => 3,
+                    ],
                 ]
             )
             ->add(
                 Axepta::MINIMUM_AMOUNT,
                 NumberType::class,
-                array(
-                    'constraints' => array(
+                [
+                    'constraints' => [
                         new NotBlank(),
-                        new GreaterThanOrEqual(array('value' => 0))
-                    ),
+                        new GreaterThanOrEqual(['value' => 0]),
+                    ],
                     'required' => true,
                     'label' => $this->trans('Minimum order total'),
-                    'data' => Axepta::getConfigValue(Axepta::MINIMUM_AMOUNT, 0),
-                    'label_attr' => array(
+                    'data' => Axepta::getConfigValue(Axepta::MINIMUM_AMOUNT, '0'),
+                    'label_attr' => [
                         'for' => 'minimum_amount',
-                        'help' => $this->trans('Minimum order total in the default currency for which this payment method is available. Enter 0 for no minimum')
-                    ),
+                        'help' => $this->trans('Minimum order total in the default currency for which this payment method is available. Enter 0 for no minimum'),
+                    ],
                     'attr' => [
-                        'step' => 'any'
-                    ]
-                )
+                        'step' => 'any',
+                    ],
+                ]
             )
             ->add(
                 Axepta::MAXIMUM_AMOUNT,
                 NumberType::class,
-                array(
-                    'constraints' => array(
+                [
+                    'constraints' => [
                         new NotBlank(),
-                        new GreaterThanOrEqual(array('value' => 0))
-                    ),
+                        new GreaterThanOrEqual(['value' => 0]),
+                    ],
                     'required' => true,
                     'label' => $this->trans('Maximum order total'),
-                    'data' => Axepta::getConfigValue(Axepta::MAXIMUM_AMOUNT, 0),
-                    'label_attr' => array(
+                    'data' => Axepta::getConfigValue(Axepta::MAXIMUM_AMOUNT, '0'),
+                    'label_attr' => [
                         'for' => 'maximum_amount',
-                        'help' => $this->trans('Maximum order total in the default currency for which this payment method is available. Enter 0 for no maximum')
-                    ),
+                        'help' => $this->trans('Maximum order total in the default currency for which this payment method is available. Enter 0 for no maximum'),
+                    ],
                     'attr' => [
-                        'step' => 'any'
-                    ]
-                )
+                        'step' => 'any',
+                    ],
+                ]
             )
             ->add(
                 Axepta::SEND_CONFIRMATION_MESSAGE_ONLY_IF_PAID,
@@ -126,12 +111,12 @@ class ConfigurationForm extends BaseForm
                     'value' => 1,
                     'required' => false,
                     'label' => $this->trans('Send order confirmation on payment success'),
-                    'data' => (boolean)(Axepta::getConfigValue(Axepta::SEND_CONFIRMATION_MESSAGE_ONLY_IF_PAID, true)),
+                    'data' => (bool) Axepta::getConfigValue(Axepta::SEND_CONFIRMATION_MESSAGE_ONLY_IF_PAID, '1'),
                     'label_attr' => [
                         'help' => $this->trans(
                             'If checked, the order confirmation message is sent to the customer only when the payment is successful. The order notification is always sent to the shop administrator'
-                        )
-                    ]
+                        ),
+                    ],
                 ]
             )
             ->add(
@@ -157,25 +142,44 @@ class ConfigurationForm extends BaseForm
                     'value' => 1,
                     'required' => false,
                     'label' => $this->trans('Log Axcepta request content (for debug purposes only)'),
-                    'data' => (boolean)(Axepta::getConfigValue(Axepta::LOG_AXCEPTA_RESPONSE, false)),
+                    'data' => (bool) Axepta::getConfigValue(Axepta::LOG_AXCEPTA_RESPONSE, ''),
                     'label_attr' => [
                         'help' => $this->trans(
                             'If checked, Axcepta request content will be logged in Thelia log file. Warning, this data may contain confidential information'
-                        )
-                    ]
+                        ),
+                    ],
                 ]
             )
 
         ;
     }
 
-    public static function getName()
+    /** @return array<string, mixed> */
+    private function secretOptions(string $name, string $label): array
+    {
+        $stored = '' !== (string) Axepta::getConfigValue($name, '');
+
+        return [
+            'constraints' => $stored ? [] : [new NotBlank()],
+            'required' => !$stored,
+            'label' => $this->trans($label),
+            'attr' => ['autocomplete' => 'new-password'],
+            // PasswordType keeps the spaces pasted around a key, which then signs nothing the bank accepts.
+            'trim' => true,
+            'label_attr' => [
+                'help' => $stored ? $this->trans('Leave empty to keep the stored key') : null,
+            ],
+        ];
+    }
+
+    public static function getName(): string
     {
         return 'axepta_configuration';
     }
 
-    protected function trans($str, $params = [])
+    /** @param array<string, mixed> $params */
+    protected function trans(string $str, array $params = []): string
     {
-        return Translator::getInstance()?->trans($str, $params, Axepta::DOMAIN_NAME);
+        return Translator::getInstance()->trans($str, $params, Axepta::DOMAIN_NAME);
     }
 }
